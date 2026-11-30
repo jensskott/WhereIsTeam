@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Where is team
+## Notes: LFG group finder for WoW Forever: filter by role, class, ranged/melee and level, sort, whisper templates, smart invite and auto-invite on "inv".
+## Category: Group Finder
+## Author: jensskott
+## X-License: MIT
+## X-Website: https://github.com/jensskott/WhereIsTeam
+## Version: 0.4.0
+## SavedVariables: WhereIsTeamDB
+## IconTexture: Interface\Icons\INV_Misc_GroupLooking
+## AddonCompartmentFunc: WhereIsTeam_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: WhereIsTeam_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: WhereIsTeam_OnAddonCompartmentLeave
+
+Core.lua
+UI.lua

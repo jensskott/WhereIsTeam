@@ -1,0 +1,24 @@
+name: Release
+
+# Push a tag like v0.4.0 to build the zip and upload it to CurseForge and GitHub Releases.
+# Needs repository secret CF_API_KEY (https://legacy.curseforge.com/account/api-tokens)
+# and "## X-Curse-Project-ID: <id>" in WhereIsTeam.toc once the CurseForge project exists.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: BigWigsMods/packager@v2

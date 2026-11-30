@@ -1,0 +1,6 @@
+package-as: WhereIsTeam
+
+ignore:
+  - tests
+  - .github
+  - .gitignore
