@@ -110,38 +110,39 @@ function UI:BuildFilters(parent, width)
   c.search:SetScript("OnTextChanged", function(s, user) if user then F.text = s:GetText() or "" WIT:Rebuild() end end)
   y = y - 26
   c.hideW = check(parent, "Hide people I whispered", function(v) F.hideWhispered = v WIT:Rebuild() end)
-  c.hideW:SetPoint("TOPLEFT", 6, y) y = y - 20
+  c.hideW:SetPoint("TOPLEFT", 6, y) y = y - 22
   c.hideI = check(parent, "Hide people I invited", function(v) F.hideInvited = v WIT:Rebuild() end)
   c.hideI:SetPoint("TOPLEFT", 6, y) y = y - 26
   c.top = y
 
   ---------------- groups: who I am
   local solo = CreateFrame("Frame", nil, parent)
-  solo:SetPoint("TOPLEFT", 0, c.top - 8)
-  solo:SetPoint("RIGHT")
+  solo:SetPoint("TOPLEFT", c.hideI, "BOTTOMLEFT", -6, -12)
+  solo:SetWidth(width)
   c.soloBox = solo
   y = 0
   y = -4
   c.needMe = check(solo, "Only groups with a spot for me", function(v) F.groupNeedsMe = v WIT:Rebuild() end)
   c.needMe:SetPoint("TOPLEFT", 6, y)
-  y = y - 22
+  y = y - 26
   c.roleSrc = text(solo, "GameFontDisableSmall", "")
   c.roleSrc:SetPoint("TOPLEFT", 12, y)
   c.roleSrc:SetWidth(width - 24)
   c.roleSrc:SetJustifyH("LEFT")
-  y = y - 30
+  y = y - 36
   c.soloHint = text(solo, "GameFontDisableSmall",
     "Whisper sends your \"Ask to join\" message. Invites from leaders you whispered are accepted automatically.")
   c.soloHint:SetPoint("TOPLEFT", 12, y)
   c.soloHint:SetWidth(width - 24)
   c.soloHint:SetJustifyH("LEFT")
-  y = y - 40
+  y = y - 56
   c.soloHeight = -y
+  solo:SetHeight(c.soloHeight)
 
   ---------------- players: my setup
   local lead = CreateFrame("Frame", nil, parent)
-  lead:SetPoint("TOPLEFT", 0, c.top - 8)
-  lead:SetPoint("RIGHT")
+  lead:SetPoint("TOPLEFT", c.hideI, "BOTTOMLEFT", -6, -12)
+  lead:SetWidth(width)
   c.leadBox = lead
   y = 0
   header(lead, "1. SETUP: PLAYERS I WANT")
@@ -226,6 +227,7 @@ function UI:BuildFilters(parent, width)
   c.active:SetJustifyH("LEFT")
   y = y - 34
   c.leadHeight = -y
+  lead:SetHeight(c.leadHeight)
 
   c.bottom = c.top - 8 - math.max(c.soloHeight, c.leadHeight)
   table.insert(self.filterSets, c)
@@ -235,13 +237,14 @@ end
 function UI:RefreshFilters(c)
   local db, F = WIT.db, WIT.db.filters
   local mode = WIT:ShowMode()
-  local showGroups = (mode == "GROUPS")
-  local showPlayers = (mode == "PLAYERS") or (mode == "ALL")
+  local solo = WIT:GroupSize() <= 1
+  local showGroups = (mode == "GROUPS") or (mode == "ALL" and solo)
+  local showPlayers = (mode == "PLAYERS") or (mode == "ALL" and not solo)
   c.soloBox:SetShown(showGroups)
   c.leadBox:SetShown(showPlayers)
   c.height = -c.top + 8 + (showGroups and c.soloHeight or c.leadHeight)
 
-  local showLabel = { AUTO = "Auto: " .. (mode == "PLAYERS" and "players (I have a group)" or "groups (I'm solo)"),
+  local showLabel = { AUTO = "Auto: " .. (mode == "PLAYERS" and "players (I have a group)" or "groups + players (solo)"),
     PLAYERS = "Players for my group", GROUPS = "Groups to join", ALL = "Everyone" }
   c.show:SetText(showLabel[F.show] or "Everyone")
   local sortLabel = { role = "Role", class = "Class", level = "Level", name = "Name", age = "Newest", zone = "Zone" }
@@ -415,6 +418,12 @@ local ROLE_ATLAS_SOLO = { TANK = "groupfinder-icon-role-micro-tank", HEALER = "g
 -- Solo players: the icons of the roles they can fill, plus ranged/melee for DPS.
 function UI:FillRoleIcons(r, e)
   r.cells[r.roleCell]:SetText("")
+  if e.noRoles then
+    for _, role in ipairs({ "TANK", "HEALER", "DAMAGER" }) do r.icons[role].tex:Hide() r.icons[role].count:SetText("") end
+    if r.dpsKind then r.dpsKind:SetText("") end
+    r.cells[r.roleCell]:SetText(WIT.NeedsText(e))
+    return
+  end
   local slot = 0
   for _, role in ipairs({ "TANK", "HEALER", "DAMAGER" }) do
     local ic = r.icons[role]
@@ -578,7 +587,12 @@ function UI:BuildSkin(browse)
   S.bar = bar
   S.status = text(list, "GameFontDisableSmall", "")
   S.status:SetPoint("BOTTOMLEFT", 8, 6)
-  S.status:SetPoint("BOTTOMRIGHT", -8, 6)
+  S.status:SetPoint("BOTTOMRIGHT", -92, 6)
+  -- Blizzard's list has an X on "Your Listing"; ours hides it, so offer the same here
+  S.unlist = button(list, "Unlist me", 80, 18)
+  S.unlist:SetPoint("BOTTOMRIGHT", -6, 4)
+  S.unlist:SetScript("OnClick", function() WIT:Unlist() UI:Refresh() end)
+  S.unlist:Hide()
   S.status:SetJustifyH("LEFT")
   S.status:SetWordWrap(false)
   S.A = self:BuildActionBar(bar, true)
@@ -658,6 +672,7 @@ function UI:RefreshSkin()
     S.drawer:SetHeight(16 + S.F.height + 6)
   end
   S.status:SetText(self:StatusText())
+  S.unlist:SetShown(WIT:IsListed())
   if #WIT.view == 0 then
     S.empty:SetText(#WIT.results == 0 and "Pick a dungeon above and press Refresh." or "Nobody matches your filters.")
     S.empty:Show()

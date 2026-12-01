@@ -492,6 +492,68 @@ WhereIsTeamFrame:Hide()
 WhereIsTeamMinimapButton.scripts.OnClick(WhereIsTeamMinimapButton, "LeftButton")
 ok(WhereIsTeamFrame.shown and UI.current == "templates", "minimap left-click opens settings")
 
+-- groups from activities that only show a player count (no role spots reported)
+do
+  local orig = C_LFGList.GetSearchResultMemberCounts
+  C_LFGList.GetSearchResultMemberCounts = function() return { TANK = 0, HEALER = 0, DAMAGER = 0,
+    TANK_REMAINING = 0, HEALER_REMAINING = 0, DAMAGER_REMAINING = 0 } end
+  local _, _, noRoles = WIT.RemainingRoles(50, { numMembers = 2, members = {} })
+  ok(noRoles == true, "zero spots on a 2-player group means roles are not tracked")
+  local _, _, soloNoRoles = WIT.RemainingRoles(52, { numMembers = 1, members = {} })
+  ok(not soloNoRoles, "a solo player is never an untracked group (their roles are shown instead)")
+  local _, _, fullNoRoles = WIT.RemainingRoles(51, { numMembers = 5, members = {} })
+  ok(not fullNoRoles, "a 5-player group with zero spots is just full")
+  C_LFGList.GetSearchResultMemberCounts = orig
+  local g = { noRoles = true, numMembers = 2 }
+  ok(WIT:GroupNeedsMe(g), "untracked group with room still counts as a spot for me")
+  ok(not WIT:GroupNeedsMe({ noRoles = true, numMembers = 5 }), "untracked but full group does not")
+  ok(WIT.NeedsText(g) == "2/5 players", "untracked group shows player count: " .. WIT.NeedsText(g))
+end
+
+-- solo on Auto: groups AND other solo players show; a leader setup must not hide the players
+do
+  local savedSize, savedActive, savedShow = groupSize, WIT.db.activeSetup, F.show
+  groupSize = 1
+  F.show = "AUTO" WIT.db.activeSetup = 0 WIT:Rebuild()
+  ok(WIT:ShowMode() == "ALL", "solo + Auto resolves to everyone")
+  local groups, players = 0, 0
+  for _, e in ipairs(WIT.view) do if e.isSolo then players = players + 1 else groups = groups + 1 end end
+  ok(groups > 0 and players > 0, ("solo Auto shows groups (%d) and players (%d)"):format(groups, players))
+  -- a setup that nobody can match (level 60 to 60 only) would hide the players in leader mode
+  local st = WIT.db.setups[WIT.db.editSetup]
+  local oldMin, oldMax = st.minLevel, st.maxLevel
+  st.minLevel, st.maxLevel = 61, 61
+  WIT:ApplySetup() WIT:Rebuild()
+  local players2 = 0
+  for _, e in ipairs(WIT.view) do if e.isSolo then players2 = players2 + 1 end end
+  ok(players2 == players, "solo Auto ignores an applied leader setup: " .. players2 .. " vs " .. players)
+  groupSize = 3 WIT:Rebuild()
+  ok(WIT:ShowMode() == "PLAYERS", "in a group, Auto goes back to players only")
+  st.minLevel, st.maxLevel = oldMin, oldMax
+  groupSize, WIT.db.activeSetup, F.show = savedSize, savedActive, savedShow
+  WIT:Rebuild()
+end
+
+-- unlisting myself
+do
+  local listed, removed = false, 0
+  C_LFGList.HasActiveEntryInfo = function() return listed end
+  C_LFGList.RemoveListing = function() removed = removed + 1 listed = false end
+  ok(not WIT:IsListed(), "not listed at first")
+  ok(not WIT:Unlist() and removed == 0, "unlist does nothing when not listed")
+  listed = true
+  ok(WIT:IsListed(), "listed after listing")
+  WIT.db.skin = true UI:ApplySkin() UI:Refresh()
+  ok(UI.skin.unlist.shown, "Unlist me button shows while listed")
+  UI.skin.unlist:Click()
+  ok(removed == 1 and not WIT:IsListed(), "clicking Unlist me removes the listing")
+  ok(not UI.skin.unlist.shown, "Unlist me button hides once unlisted")
+  listed = true
+  fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+  ok(UI.skin.unlist.shown, "listing event refreshes the button")
+  WIT.db.skin = false UI:ApplySkin()
+end
+
 SlashCmdList.WHEREISTEAM("debug")
 ok(CHAT[#CHAT]:find("results"), "debug command")
 

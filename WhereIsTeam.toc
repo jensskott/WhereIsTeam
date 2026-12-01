@@ -5,6 +5,7 @@
 ## Author: jensskott
 ## X-License: MIT
 ## X-Website: https://github.com/jensskott/WhereIsTeam
+## X-Curse-Project-ID: 1844243
 ## Version: 0.4.0
 ## SavedVariables: WhereIsTeamDB
 ## IconTexture: Interface\Icons\INV_Misc_GroupLooking

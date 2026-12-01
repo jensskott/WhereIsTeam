@@ -1,6 +1,11 @@
 package-as: WhereIsTeam
 
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 ignore:
   - tests
   - .github
   - .gitignore
+  - assets

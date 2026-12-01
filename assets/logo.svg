@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f2a44"/>
+      <stop offset="1" stop-color="#0d1322"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="0.5" stop-color="#e0a82e"/>
+      <stop offset="1" stop-color="#a8741a"/>
+    </linearGradient>
+    <radialGradient id="lens" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#2d3d63"/>
+      <stop offset="1" stop-color="#141c33"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="8" y="8" width="496" height="496" rx="88" fill="url(#bg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="88" fill="none" stroke="url(#gold)" stroke-width="8"/>
+
+  <!-- handle -->
+  <line x1="318" y1="318" x2="424" y2="424" stroke="url(#gold)" stroke-width="44" stroke-linecap="round"/>
+  <line x1="318" y1="318" x2="424" y2="424" stroke="#7a5212" stroke-width="44" stroke-linecap="round" stroke-opacity="0.25"/>
+
+  <!-- lens -->
+  <circle cx="218" cy="218" r="128" fill="url(#lens)"/>
+  <!-- party: healer, dps behind; tank in front. All end on a baseline inside the lens -->
+  <circle cx="158" cy="194" r="22" fill="#3fc27a" stroke="#141c33" stroke-width="5"/>
+  <path d="M126 284 Q126 234 158 234 Q190 234 190 284 Z" fill="#3fc27a" stroke="#141c33" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="278" cy="194" r="22" fill="#e5533d" stroke="#141c33" stroke-width="5"/>
+  <path d="M246 284 Q246 234 278 234 Q310 234 310 284 Z" fill="#e5533d" stroke="#141c33" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="218" cy="166" r="28" fill="#4a90e2" stroke="#141c33" stroke-width="5"/>
+  <path d="M176 284 Q176 212 218 212 Q260 212 260 284 Z" fill="#4a90e2" stroke="#141c33" stroke-width="5" stroke-linejoin="round"/>
+  <!-- glass highlight -->
+  <path d="M130 160 A100 100 0 0 1 195 112" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- rim -->
+  <circle cx="218" cy="218" r="128" fill="none" stroke="url(#gold)" stroke-width="22"/>
+</svg>

@@ -11,7 +11,7 @@ WIT.version = "0.4.0"
 local DEFAULTS = {
   -- display options that apply whether or not a setup is applied
   filters = {
-    show = "AUTO",              -- AUTO (groups when I'm solo, players when I have a group) | PLAYERS | GROUPS | ALL
+    show = "AUTO",              -- AUTO (groups + players when I'm solo, players when I have a group) | PLAYERS | GROUPS | ALL
     hideWhispered = false,
     hideInvited = true,
     needsMode = false,          -- only roles my group still needs
@@ -279,7 +279,7 @@ function WIT:ReadResults()
       e.leader = leader
       e.leaderName = safe(info.leaderName) or (leader and leader.name)
       e.isSolo = (n == 1)
-      e.remaining, e.counts = WIT.RemainingRoles(id, e)
+      e.remaining, e.counts, e.noRoles = WIT.RemainingRoles(id, e)
       if safe(info.hasSelf) then
         self.selfEntry = e -- my own listing: tells us the roles in my group
       elseif e.leaderName and leader then
@@ -295,10 +295,17 @@ function WIT.RemainingRoles(resultID, e)
   if C_LFGList.GetSearchResultMemberCounts then
     local ok, c = pcall(C_LFGList.GetSearchResultMemberCounts, resultID)
     if ok and type(c) == "table" and c.TANK_REMAINING then
-      return { TANK = tonumber(safe(c.TANK_REMAINING)) or 0, HEALER = tonumber(safe(c.HEALER_REMAINING)) or 0,
-               DAMAGER = tonumber(safe(c.DAMAGER_REMAINING)) or 0 },
-             { TANK = tonumber(safe(c.TANK)) or 0, HEALER = tonumber(safe(c.HEALER)) or 0,
-               DAMAGER = tonumber(safe(c.DAMAGER)) or 0 }
+      local left = { TANK = tonumber(safe(c.TANK_REMAINING)) or 0, HEALER = tonumber(safe(c.HEALER_REMAINING)) or 0,
+                     DAMAGER = tonumber(safe(c.DAMAGER_REMAINING)) or 0 }
+      local have = { TANK = tonumber(safe(c.TANK)) or 0, HEALER = tonumber(safe(c.HEALER)) or 0,
+                     DAMAGER = tonumber(safe(c.DAMAGER)) or 0 }
+      -- Activities that only show a player count (e.g. zone quests) report no free role spots at all,
+      -- even though the group isn't full. Treat those as "roles not tracked", not as "full".
+      -- (only groups: a solo player has no role slots to track, their own roles are shown instead)
+      local noRoles = (left.TANK + left.HEALER + left.DAMAGER) == 0
+        and (e.numMembers or 1) > 1
+        and (e.numMembers or 1) < ((WIT.db and WIT.db.maxGroupSize) or 5)
+      return left, have, noRoles
     end
   end
   -- fallback: a 5-player group wants 1 tank, 1 healer, 3 dps
@@ -317,6 +324,9 @@ function WIT.RemainingRoles(resultID, e)
 end
 
 function WIT.NeedsText(e)
+  if e.noRoles then
+    return ("%d/%d players"):format(e.numMembers or 1, (WIT.db and WIT.db.maxGroupSize) or 5)
+  end
   local r = e.remaining or {}
   local parts = {}
   if (r.TANK or 0) > 0 then table.insert(parts, "Tank") end
@@ -347,6 +357,8 @@ function WIT:MyRoleText()
 end
 
 function WIT:GroupNeedsMe(e)
+  -- no role info for this activity: any group with room counts
+  if e.noRoles then return (e.numMembers or 1) < (self.db.maxGroupSize or 5) end
   local mine, r = self:MyRoles(), e.remaining or {}
   for _, k in ipairs({ "TANK", "HEALER", "DAMAGER" }) do
     if mine[k] and (r[k] or 0) > 0 then return true end
@@ -361,6 +373,20 @@ function WIT:GroupSize()
   local n = (GetNumGroupMembers and GetNumGroupMembers()) or 0
   if n == 0 then n = 1 end
   return n
+end
+
+-- Am I currently listed in the Looking For Group tool? (Blizzard's own list shows an X for this)
+function WIT:IsListed()
+  if not (C_LFGList and C_LFGList.HasActiveEntryInfo) then return false end
+  local ok, v = pcall(C_LFGList.HasActiveEntryInfo)
+  return ok and safe(v) and true or false
+end
+
+-- Remove my listing. Call it only from a button click, like Blizzard's own X.
+function WIT:Unlist()
+  if not (self:IsListed() and C_LFGList.RemoveListing) then return false end
+  local ok = pcall(C_LFGList.RemoveListing)
+  return ok
 end
 
 function WIT:OpenSlots()
@@ -591,7 +617,8 @@ end
 
 function WIT:ShowMode()
   local show = self.db.filters.show
-  if show == "AUTO" then return self:GroupSize() > 1 and "PLAYERS" or "GROUPS" end
+  -- solo: show groups to join AND other solo players (you can invite them); in a group: players only
+  if show == "AUTO" then return self:GroupSize() > 1 and "PLAYERS" or "ALL" end
   return show
 end
 
@@ -658,7 +685,17 @@ function WIT:EntryMatches(e, f)
   if f.hideInvited and key and self.invited[key] then return false end
   if not textMatch(e, f.text) then return false end
   if not activityMatch(e, f.activities) then return false end
-  if e.isSolo then return self:PlayerMatches(e.leader, f) end
+  if e.isSolo then
+    -- solo on Auto: the setup belongs to leader mode and has no controls here, so it must not hide players
+    if f.show == "AUTO" and show == "ALL" then
+      local g = {}
+      for k, v in pairs(f) do g[k] = v end
+      g.roles, g.dpsType, g.classes = OPEN.roles, OPEN.dpsType, OPEN.classes
+      g.minLevel, g.maxLevel = OPEN.minLevel, OPEN.maxLevel
+      f = g
+    end
+    return self:PlayerMatches(e.leader, f)
+  end
   -- a group matches when it has a free spot for one of my roles
   if f.groupNeedsMe and not self:GroupNeedsMe(e) then return false end
   return true
@@ -1000,6 +1037,7 @@ if ev then
   ev:RegisterEvent("CHAT_MSG_WHISPER")
   ev:RegisterEvent("PARTY_INVITE_REQUEST")
   ev:RegisterEvent("GROUP_ROSTER_UPDATE")
+  ev:RegisterEvent("LFG_LIST_ACTIVE_ENTRY_UPDATE")
   ev:SetScript("OnEvent", function(_, event, ...)
     if event == "ADDON_LOADED" then
       if ... == ADDON then WIT:InitDB() end
@@ -1029,6 +1067,9 @@ if ev then
       WIT:Guard("auto-accept", WIT.OnPartyInvite, WIT, (...))
     elseif event == "GROUP_ROSTER_UPDATE" then
       WIT:Guard("list", WIT.OnRosterChanged, WIT)
+    elseif event == "LFG_LIST_ACTIVE_ENTRY_UPDATE" then
+      -- I listed or unlisted: the "Unlist me" button follows
+      WIT:Fire("STATE_CHANGED")
     end
   end)
 end
