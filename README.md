@@ -47,6 +47,9 @@ Dungeons are chosen with Blizzard's own dungeon picker at the top of the window.
 
 Report Lua errors with `/console scriptErrors 1` turned on.
 
+## Support
+If Where is team saves you time, you can say thanks at https://ko-fi.com/jensskott. Bug reports and ideas are just as welcome: https://github.com/jensskott/WhereIsTeam/issues
+
 ## Development
 - `lua5.1 tests/test.lua .` runs the tests against a mock WoW API (also runs on every push).
 - Tag a version (`git tag v0.4.1 && git push --tags`) to build a release zip with the BigWigs packager.
